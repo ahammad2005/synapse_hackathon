@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String      @id @default(uuid())
+  username      String      @unique
+  passwordHash  String
+  role          Role        @default(USER)
+  prompts       Prompt[]
+  challenges    Challenge[] @relation("AdminChallenges")
+  wonChallenges Challenge[] @relation("WonChallenges")
+  balance       Float       @default(0.0)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model Challenge {
+  id          String     @id @default(uuid())
+  title       String
+  description String
+  adminId     String
+  admin       User       @relation("AdminChallenges", fields: [adminId], references: [id])
+  winnerId    String?
+  winner      User?      @relation("WonChallenges", fields: [winnerId], references: [id])
+  testCases   TestCase[]
+  prompts     Prompt[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model TestCase {
+  id             String    @id @default(uuid())
+  challengeId    String
+  challenge      Challenge @relation(fields: [challengeId], references: [id])
+  input          String
+  expectedOutput String
+  weight         Float     @default(1.0)
+  results        Result[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Prompt {
+  id          String      @id @default(uuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id])
+  challengeId String
+  challenge   Challenge   @relation(fields: [challengeId], references: [id])
+  content     String
+  status      PromptStatus @default(PENDING)
+  results     Result[]
+  score       Score?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+enum PromptStatus {
+  PENDING
+  QUEUED
+  RUNNING
+  SCORING
+  COMPLETED
+  FAILED
+}
+
+model Result {
+  id           String   @id @default(uuid())
+  promptId     String
+  prompt       Prompt   @relation(fields: [promptId], references: [id])
+  testCaseId   String
+  testCase   TestCase @relation(fields: [testCaseId], references: [id])
+  rawOutput    String?
+  score        Float    @default(0.0)
+  similarity   Float    @default(0.0)
+  passed       Boolean  @default(false)
+  errorMessage String?
+  createdAt    DateTime @default(now())
+}
+
+model Score {
+  id               String   @id @default(uuid())
+  promptId         String   @unique
+  prompt           Prompt   @relation(fields: [promptId], references: [id])
+  accuracy         Float    @default(0.0)
+  format           Float    @default(0.0)
+  consistency      Float    @default(0.0)
+  latency          Int      @default(0)
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  totalTokens      Int      @default(0)
+  finalWeighted    Float    @default(0.0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
